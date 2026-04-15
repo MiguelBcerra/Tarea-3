@@ -1,0 +1,61 @@
+---
+title: "Análisis ENIGH 2024"
+format: html
+editor: visual
+---
+
+## Procesamiento de Datos de Ingresos
+
+Este análisis busca automáticamente el archivo de la ENIGH y genera la Curva de Lorenz.
+
+```{python}
+#| echo: true
+#| warning: false 
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+import os
+
+# 1. BUSCAR ARCHIVO
+archivo = None
+for f in os.listdir():
+    if f.lower().endswith(".xlsx") and "enigh2024" in f.lower():
+        archivo = f
+        break
+
+if archivo is None:
+    print("❌ No se encontró el archivo Excel en la carpeta.")
+else:
+    print(f"✅ Usando: {archivo}")
+    
+    # 2. CARGAR Y LIMPIAR
+    df = pd.read_excel(archivo)
+    col_decil = df.columns[0]
+    col_ingreso = df.columns[-1]
+
+    deciles = df[[col_decil, col_ingreso]].copy()
+    deciles.columns = ["Decil", "Ingreso"]
+    deciles = deciles.dropna()
+    deciles["Ingreso"] = pd.to_numeric(deciles["Ingreso"], errors="coerce")
+    deciles = deciles.dropna().head(10)
+
+    # 3. GRÁFICA DE BARRAS
+    plt.figure(figsize=(8, 4))
+    plt.bar(deciles["Decil"].astype(str), deciles["Ingreso"], color='skyblue')
+    plt.title("Ingreso por Decil")
+    plt.show()
+
+    # 4. CURVA DE LORENZ
+    deciles = deciles.sort_values(by="Ingreso")
+    ingreso_acum = np.append([0], deciles["Ingreso"].cumsum().values)
+    ingreso_acum = ingreso_acum / ingreso_acum[-1]
+    poblacion_acum = np.linspace(0, 1, len(ingreso_acum))
+
+    plt.figure(figsize=(6, 6))
+    plt.plot(poblacion_acum, ingreso_acum, marker='o', label="Lorenz")
+    plt.plot([0, 1], [0, 1], linestyle='--', label="Igualdad")
+    plt.fill_between(poblacion_acum, poblacion_acum, ingreso_acum, alpha=0.2)
+    plt.legend()
+    plt.title("Curva de Lorenz")
+    plt.show()
